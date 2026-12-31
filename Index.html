@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>My Game</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#121223;color:#fff;font-family:Arial,sans-serif;text-align:center;overflow:hidden}
+#top{padding:10px;font-size:18px;font-weight:bold}
+canvas{background:#181830;display:block;margin:auto;max-width:100vw;touch-action:none}
+button{background:#2d6ee6;color:#fff;border:0;border-radius:14px;padding:16px 34px;font-size:22px;font-weight:bold;margin:8px;cursor:pointer}
+button:active{transform:scale(.97)}
+.screen{padding:20px}
+#joy{position:fixed;left:22px;bottom:22px;width:130px;height:130px;border:3px solid #ffffff55;border-radius:50%;display:none;touch-action:none}
+#stick{position:absolute;left:40px;top:40px;width:50px;height:50px;background:#ffffffaa;border-radius:50%}
+.row{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px}
+.dot{width:44px;height:44px;border-radius:50%}
+</style></head><body>
+<div id="top"></div>
+<div id="menu" class="screen">
+<h1 style="font-size:52px;margin:20px">MY GAME</h1>
+<div id="hero" class="dot" style="width:90px;height:90px;margin:auto"></div>
+<p id="skinName"></p>
+<button onclick="start()">PLAY</button><br>
+<button onclick="show('store')">STORE</button>
+<p>PC: WASD / Arrows<br>Mobile: Touch joystick</p>
+</div>
+<div id="store" class="screen" style="display:none"><h1>STORE</h1><div id="items"></div><p id="msg"></p><button onclick="show('menu')">BACK</button></div>
+<canvas id="game" width="960" height="600" style="display:none"></canvas>
+<div id="joy"><div id="stick"></div></div>
+<script>
+let d=JSON.parse(localStorage.getItem('mygame')||'null')||{coins:50,gems:0,level:1,skin:'Default',owned:['Default','Red Hero'],speed:0,power:0};
+const skins={'Default':'#fff','Red Hero':'#e63232','Gold':'#ffc800','Neon':'#00ffc8'};
+const prices={'Default':0,'Red Hero':100,'Gold':500,'Neon':1000};
+const save=()=>localStorage.setItem('mygame',JSON.stringify(d));
+function top(){document.getElementById('top').textContent=`Coins: ${d.coins}   Gems: ${d.gems}   Level: ${d.level}`;
+document.getElementById('hero').style.background=skins[d.skin];document.getElementById('skinName').textContent=d.skin;}
+function show(id){['menu','store'].forEach(x=>document.getElementById(x).style.display=x==id?'block':'none');
+document.getElementById('game').style.display='none';document.getElementById('joy').style.display='none';top();if(id=='store')store();}
+function store(){let h='';for(let n in skins){let label=d.skin==n?'USING':d.owned.includes(n)?'SELECT':'BUY '+prices[n];
+h+=`<div class="row"><div class="dot" style="background:${skins[n]}"></div><b style="width:120px;text-align:left">${n}</b><button onclick="buy('${n}')">${label}</button></div>`;}
+for(let k of['speed','power']){let c=100+d[k]*100;h+=`<div class="row"><b style="width:180px;text-align:left">${k} Lv.${d[k]}</b><button onclick="up('${k}')">UP ${c}</button></div>`;}
+document.getElementById('items').innerHTML=h;}
+function buy(n){let m=document.getElementById('msg');
+if(d.owned.includes(n)){d.skin=n;m.textContent=n+' selected';}
+else if(d.coins>=prices[n]){d.coins-=prices[n];d.owned.push(n);d.skin=n;m.textContent='Bought '+n;}
+else m.textContent='Not enough coins';save();top();store();}
+function up(k){let c=100+d[k]*100,m=document.getElementById('msg');
+if(d.coins>=c){d.coins-=c;d[k]++;m.textContent=k+' upgraded';}else m.textContent='Not enough coins';save();top();store();}
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+let p,coins,enemies,score,lives,keys={},joy={x:0,y:0},playing=false,frame=0;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key=='Escape')show('menu');});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+function start(){document.getElementById('menu').style.display='none';cv.style.display='block';
+document.getElementById('joy').style.display='block';p={x:480,y:300};score=0;lives=3;frame=0;
+coins=Array.from({length:8},()=>({x:30+Math.random()*900,y:40+Math.random()*520}));
+enemies=Array.from({length:3},()=>({x:Math.random()*920,y:40+Math.random()*520}));
+if(!playing){playing=true;loop();}}
+function loop(){if(cv.style.display=='none'){playing=false;return;}
+let sp=5+d.speed,vx=joy.x,vy=joy.y;
+if(keys['a']||keys['arrowleft'])vx=-1;if(keys['d']||keys['arrowright'])vx=1;
+if(keys['w']||keys['arrowup'])vy=-1;if(keys['s']||keys['arrowdown'])vy=1;
+let m=Math.hypot(vx,vy)||1;p.x=Math.max(25,Math.min(935,p.x+vx/m*sp*(vx||vy?1:0)));p.y=Math.max(25,Math.min(575,p.y+vy/m*sp*(vx||vy?1:0)));
+frame++;if(frame%900==0)enemies.push({x:Math.random()*920,y:40});
+coins=coins.filter(c=>{if(Math.hypot(p.x-c.x,p.y-c.y)<38){score++;d.coins+=5;save();top();coins.push({x:30+Math.random()*900,y:40+Math.random()*520});return false;}return true;});
+for(let e of enemies){let dx=p.x-e.x,dy=p.y-e.y,dist=Math.max(1,Math.hypot(dx,dy)),es=1.6+d.level*.15;e.x+=dx/dist*es;e.y+=dy/dist*es;
+if(Math.hypot(p.x-e.x,p.y-e.y)<45){lives--;e.x=Math.random()*920;e.y=40;if(lives<=0){if(score>=10)d.level++;save();show('menu');return;}}}
+ctx.fillStyle='#181830';ctx.fillRect(0,0,960,600);
+ctx.fillStyle='#ffd200';coins.forEach(c=>{ctx.beginPath();ctx.arc(c.x,c.y,11,0,7);ctx.fill();});
+ctx.fillStyle='#9b30ff';enemies.forEach(e=>ctx.fillRect(e.x-20,e.y-20,40,40));
+ctx.fillStyle=skins[d.skin];ctx.beginPath();ctx.arc(p.x,p.y,25,0,7);ctx.fill();
+ctx.fillStyle='#fff';ctx.font='bold 26px Arial';ctx.fillText(`Score: ${score}   Lives: ${lives}`,700,35);
+requestAnimationFrame(loop);}
+const joyEl=document.getElementById('joy'),stick=document.getElementById('stick');let joyId=null;
+joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId);move(e);});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId==joyId)move(e);});
+joyEl.addEventListener('pointerup',()=>{joyId=null;joy={x:0,y:0};stick.style.left='40px';stick.style.top='40px';});
+function move(e){let r=joyEl.getBoundingClientRect(),x=e.clientX-r.left-65,y=e.clientY-r.top-65;
+let dist=Math.min(45,Math.hypot(x,y)),a=Math.atan2(y,x);x=Math.cos(a)*dist;y=Math.sin(a)*dist;
+stick.style.left=(40+x)+'px';stick.style.top=(40+y)+'px';joy={x:x/45,y:y/45};}
+top();
+</script></body></html>
